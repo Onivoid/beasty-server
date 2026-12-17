@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -134,6 +135,31 @@ func playerID(t *testing.T, msg map[string]any) string {
 		t.Fatalf("no player id %+v", msg)
 	}
 	return id
+}
+
+type downStore struct{}
+
+func (downStore) Add([]byte, string, int64) error { return errors.New("down") }
+func (downStore) Get([]byte) (map[string]int64, error) {
+	return nil, errors.New("down")
+}
+
+func TestJoinContinuesWhenStatsAreDown(t *testing.T) {
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+	hub := relay.New(log)
+	hub.UseStats("pepper", downStore{})
+	srv := httptest.NewServer(hub.Handler())
+	t.Cleanup(srv.Close)
+	meta := createRoom(t, srv)
+	conn := dial(t, srv)
+	hello := join(t, conn, meta, true, "AdaShouldNotBeLogged")
+	if hello["type"] != protocol.TypeWelcome {
+		t.Fatalf("welcome %+v", hello)
+	}
+	if !strings.Contains(buf.String(), "stats_failed") || strings.Contains(buf.String(), "AdaShouldNotBeLogged") {
+		t.Fatalf("log %s", buf.String())
+	}
 }
 
 func TestTwoClientsAndARejectedSnapshot(t *testing.T) {

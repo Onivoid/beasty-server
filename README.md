@@ -25,6 +25,8 @@ La présence `join` et `resume` porte le nom affiché. Ce nom ne va pas dans les
 
 Le contrat du protocole est dans ce dépôt. Les clients le parlent. Ils ne sont pas une dépendance.
 
+Une visite compte sous `HMAC-SHA256(pepper, provider + id)`, ou sous le pseudo normalisé s'il n'y a pas d'id. Le pepper reste dans la config. Le fichier ne reçoit que la clé et des compteurs. S'il ne s'ouvre pas, la room continue.
+
 ## Licence
 
 Copyright (C) 2026 Onivoid.

@@ -6,10 +6,13 @@
 package room
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
+	"strings"
 	"sync"
 	"time"
 )
@@ -144,6 +147,34 @@ func (r *Room) Join(claim bool, profile Profile) (*Player, bool, error) {
 	p := newPlayer(false, profile)
 	r.players[p.ID] = p
 	return p, false, nil
+}
+
+// SessionKey is HMAC-SHA256(pepper, provider and stable id). Without a stable
+// id it is the HMAC of the normalized name. The name itself is not returned.
+// An empty pepper yields no key, and the caller keeps playing.
+func (r *Room) SessionKey(id, pepper string) []byte {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if pepper == "" {
+		return nil
+	}
+	p := r.players[id]
+	if p == nil {
+		return nil
+	}
+	mac := hmac.New(sha256.New, []byte(pepper))
+	if p.profile.ProviderID != "" {
+		_, _ = mac.Write([]byte(p.profile.Provider))
+		_, _ = mac.Write([]byte{0})
+		_, _ = mac.Write([]byte(p.profile.ProviderID))
+	} else {
+		name := strings.ToLower(strings.TrimSpace(p.profile.DisplayName))
+		if name == "" {
+			return nil
+		}
+		_, _ = mac.Write([]byte(name))
+	}
+	return mac.Sum(nil)
 }
 
 // Name is the display name kept in memory for this player. Callers may put it

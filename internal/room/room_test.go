@@ -3,6 +3,7 @@
 package room
 
 import (
+	"bytes"
 	"testing"
 	"time"
 )
@@ -139,5 +140,37 @@ func TestSecondOwnerIsRefused(t *testing.T) {
 	}
 	if _, _, err := r.Join(true, Profile{}); err != ErrOwnerPresent {
 		t.Fatal(err)
+	}
+}
+
+func TestSessionKeyIgnoresTheLabelWhenTheIDIsStable(t *testing.T) {
+	r, err := New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	player, _, err := r.Join(true, Profile{Provider: "twitch", ProviderID: "9", DisplayName: "Ada"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.SessionKey(player.ID, "") != nil {
+		t.Fatal("no pepper, no key")
+	}
+	first := r.SessionKey(player.ID, "pepper")
+	r.Detach(player.ID)
+	again, _, err := r.Join(true, Profile{Provider: "twitch", ProviderID: "9", DisplayName: "Bea"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := r.SessionKey(again.ID, "pepper")
+	if !bytes.Equal(first, second) || bytes.Contains(first, []byte("Ada")) {
+		t.Fatal("key changed with the label, or kept the name")
+	}
+	named, _, err := r.Join(false, Profile{DisplayName: "  Ada  "})
+	if err != nil {
+		t.Fatal(err)
+	}
+	onlyName := r.SessionKey(named.ID, "pepper")
+	if bytes.Equal(onlyName, first) || onlyName == nil {
+		t.Fatal("a name without an id must not share the provider key")
 	}
 }

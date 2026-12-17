@@ -16,12 +16,15 @@ import (
 
 	"beasty/server/internal/protocol"
 	"beasty/server/internal/room"
+	"beasty/server/internal/stats"
 )
 
 type Server struct {
-	log   *slog.Logger
-	book  *book
-	peers peers
+	log    *slog.Logger
+	book   *book
+	peers  peers
+	pepper string
+	stats  stats.Store
 }
 
 func New(log *slog.Logger) *Server {
@@ -29,6 +32,13 @@ func New(log *slog.Logger) *Server {
 		log = slog.Default()
 	}
 	return &Server{log: log, book: newBook()}
+}
+
+// UseStats counts visits under an opaque key. A nil store or a failed write
+// leaves the room running.
+func (s *Server) UseStats(pepper string, store stats.Store) {
+	s.pepper = pepper
+	s.stats = store
 }
 
 func (s *Server) Handler() http.Handler {
@@ -112,6 +122,7 @@ func (s *Server) handle(ctx context.Context, conn *websocket.Conn) {
 	}()
 
 	s.event(rm.ID(), "join")
+	s.countVisit(rm, player.ID)
 	writeLink(ln, protocol.Welcome(player.ID, rm.ID(), player.Owner, rm.Paused()))
 	name := rm.Name(player.ID)
 	if rejoined {
@@ -210,6 +221,19 @@ func (s *Server) broadcast(rm *room.Room, payload []byte, except string) {
 func (s *Server) sendTo(rm *room.Room, playerID string, payload []byte) {
 	if ln := s.peers.one(rm.ID(), playerID); ln != nil {
 		writeLink(ln, payload)
+	}
+}
+
+func (s *Server) countVisit(rm *room.Room, playerID string) {
+	if s.stats == nil {
+		return
+	}
+	key := rm.SessionKey(playerID, s.pepper)
+	if key == nil {
+		return
+	}
+	if err := s.stats.Add(key, "visits", 1); err != nil {
+		s.event(rm.ID(), "stats_failed")
 	}
 }
 
