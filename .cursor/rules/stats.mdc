@@ -8,12 +8,13 @@ alwaysApply: true
 La seule table durable est celle des stats.
 
 - Clé : `HMAC-SHA256(pepper, provider + id)`. Sans id stable, HMAC du pseudo normalisé.
-- Le pepper est dans la config du processus, pas dans SQLite.
+- Le pepper est dans la config du processus, pas dans la base, quel que soit le moteur.
 - Colonnes de compteurs numériques. Rien d’autre.
 - Interdit : pseudo, image, id en clair, jeton, IP, user-agent.
 - `StatsStore` expose `Add(key, counter, delta)` et `Get(key)`. La signature refuse le reste.
 - Base arrêtée : la room continue, les compteurs du moment sont perdus.
-- SQLite fichier à côté du binaire, par défaut. Un autre moteur se branche derrière la même interface.
+- Défaut : SQLite, fichier à côté du binaire, paquet `stats/sqlite`, driver `modernc.org/sqlite`.
+- La config choisit le moteur au démarrage. Un autre moteur est un paquet `stats/<moteur>` qui implémente `StatsStore`. La room ne l'importe pas.
 - Bcrypt ne sert pas de clé : on ne peut pas retrouver la ligne.
 
 Le nom et l’image d’un joueur ne franchissent pas le module de room vers le disque. À la déconnexion, la mémoire de room les lâche.
