@@ -1,0 +1,19 @@
+---
+description: Stats HMAC et interdiction de stocker un profil
+alwaysApply: true
+---
+
+# Stats et vie privée
+
+La seule table durable est celle des stats.
+
+- Clé : `HMAC-SHA256(pepper, provider + id)`. Sans id stable, HMAC du pseudo normalisé.
+- Le pepper est dans la config du processus, pas dans SQLite.
+- Colonnes de compteurs numériques. Rien d’autre.
+- Interdit : pseudo, image, id en clair, jeton, IP, user-agent.
+- `StatsStore` expose `Add(key, counter, delta)` et `Get(key)`. La signature refuse le reste.
+- Base arrêtée : la room continue, les compteurs du moment sont perdus.
+- SQLite fichier à côté du binaire, par défaut. Un autre moteur se branche derrière la même interface.
+- Bcrypt ne sert pas de clé : on ne peut pas retrouver la ligne.
+
+Le nom et l’image d’un joueur ne franchissent pas le module de room vers le disque. À la déconnexion, la mémoire de room les lâche.

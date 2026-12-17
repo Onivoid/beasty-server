@@ -1,0 +1,24 @@
+---
+description: Serveur public, relais Go, sans les clients
+alwaysApply: true
+---
+
+# Serveur
+
+Dépôt ouvert. Il doit rester clonable et buildable seul.
+
+- `coder/websocket`. Pas `gorilla/websocket`.
+- Rooms en mémoire. Pas de physique, pas de cgo, pas d’import des clients.
+- Snapshot accepté seulement depuis le socket owner. Inputs rate-limités.
+- Token 128 bits via `crypto/rand`. Plafond 12. Kick et lock réservés à l’owner.
+- Owner parti : room en pause. Pas de migration d’hôte.
+- Logs : événement + id de room. Jamais IP, pseudo, image, id provider.
+- Le protocole versionné ici est le seul contrat. Un champ nouveau est ajouté, pas déguisé dans une string libre.
+
+```go
+// ❌ faire confiance à la position d’un joueur
+// apply(msg.Position)
+
+// ✅ relayer l’input, publier le snapshot de l’owner
+// if msg.From != room.Owner { return errNotHost }
+```
